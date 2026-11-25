@@ -81,6 +81,7 @@ Todo repository novo segue este formato:
 - Unitários: `<acao>-<entidade>.spec.ts` dentro da pasta do usecase. Instanciam a classe direto, com o repository mockado: `{ [K in keyof IUserRepository]: Mock<IUserRepository[K]> }`.
 - Integração: `src/tests/integration/modules/<modulo>/*.integration.spec.ts`, com config própria (`vitest.integration.config.ts`). Sobem um Postgres descartável com testcontainers (precisa de Docker), criam o schema com `synchronize` e truncam as tabelas antes de cada teste.
 - Todo repository tem teste de integração cobrindo cada método, inclusive o formato exato do retorno (chaves em camelCase, sem colunas sensíveis).
+- E2E: `src/tests/integration/e2e/`, rodam junto com a integração. Sobem o `AppModule` inteiro com `configureApp` (`src/app.setup.ts`, o mesmo usado pelo `main.ts`) e exercitam a API via supertest. O storage do throttler é trocado por um que reinicia a cada teste.
 - Variáveis de ambiente de teste ficam em `src/tests/setup.ts`.
 
 ## Git hooks (husky)
