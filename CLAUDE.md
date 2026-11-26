@@ -97,6 +97,12 @@ Todo repository novo segue este formato:
 - O `Dockerfile` é multi-stage: `build` compila, `prod-deps` instala só dependências de produção, e a imagem final roda como o usuário `node`, com o código pertencente ao root e somente leitura. `NODE_VERSION` e `API_PORT` têm valor padrão, o store do pnpm usa cache mount do BuildKit e o `HEALTHCHECK` consulta `/api/health` (é o sinal que o deploy blue-green espera antes de trocar a cor).
 - Migrations são geradas no host, com o banco do compose. Para aplicar, o serviço `apply-migrations` usa a mesma imagem da API, roda as pendentes e termina. A `api` só sobe depois que ele conclui com sucesso. No host, `make migrate` aplica sem rebuild.
 
+## CI
+
+- `.github/workflows/ci.yml`: o job `test` roda lint, typecheck, unitários e integração (testcontainers) em todo PR e push na `main`.
+- O job `image` só roda em push na `main`, depois do `test`, e publica `joaomarcos2024/task-flow-api:<sha do commit>` no Docker Hub. Precisa do secret `DOCKERHUB_TOKEN`.
+- `TRUST_PROXY` é o número de proxies confiáveis na frente da API (0 local, 1 atrás do Traefik). Sem ele o throttler enxerga o IP do proxy para todos os clientes.
+
 ## Ambiente
 
 - Variáveis de ambiente são lidas somente pelo objeto `env` de `src/shared/environment/env.ts`, validado com zod no import. Nunca acessar `process.env` direto.
