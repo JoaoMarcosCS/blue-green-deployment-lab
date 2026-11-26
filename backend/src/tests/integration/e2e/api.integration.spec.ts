@@ -1,17 +1,12 @@
-import { Test } from '@nestjs/testing';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { getStorageToken, ThrottlerStorageService } from '@nestjs/throttler';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import request from 'supertest';
 import type { Response } from 'supertest';
 import type { App } from 'supertest/types.js';
-import { AppModule } from '../../../app.module.js';
-import { configureApp } from '../../../app.setup.js';
-import { ICacheProvider } from '../../../infra/cache/cache-interface.provider.js';
-import type { RedisCacheProvider } from '../../../infra/cache/redis-cache.provider.js';
 import { env } from '../../../shared/environment/env.js';
 import { EPriorityTask } from '../../../shared/enums/tasks/task-priority.enum.js';
-import { waitUntilReady } from '../cache.setup.js';
+import { createTestApp } from './create-test-app.js';
 
 const PASSWORD = 'Secret@123';
 
@@ -24,7 +19,7 @@ const cookiePair = (cookie: string | undefined): string =>
   (cookie ?? '').split(';')[0];
 
 describe('API (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
   let server: App;
   let throttlerStorage = new ThrottlerStorageService();
 
@@ -51,18 +46,11 @@ describe('API (e2e)', () => {
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(getStorageToken())
-      .useValue(resettableThrottlerStorage)
-      .compile();
-
-    app = moduleRef.createNestApplication({ logger: false });
-    configureApp(app);
-    await app.init();
-    await waitUntilReady(app.get(ICacheProvider) as RedisCacheProvider);
-
+    app = await createTestApp((builder) =>
+      builder
+        .overrideProvider(getStorageToken())
+        .useValue(resettableThrottlerStorage),
+    );
     server = app.getHttpServer();
   });
 
@@ -151,6 +139,18 @@ describe('API (e2e)', () => {
       }
 
       await login('maria@email.com', 'Wrong@123').expect(429);
+    });
+
+    it('ignores X-Forwarded-For when no proxy is trusted', async () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        await login('maria@email.com', 'Wrong@123')
+          .set('X-Forwarded-For', `203.0.113.${attempt}`)
+          .expect(401);
+      }
+
+      await login('maria@email.com', 'Wrong@123')
+        .set('X-Forwarded-For', '203.0.113.99')
+        .expect(429);
     });
 
     it('identifies the logged user through the cookie', async () => {

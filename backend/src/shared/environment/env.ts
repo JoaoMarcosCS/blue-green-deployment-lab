@@ -10,6 +10,7 @@ if (existsSync(envFilePath)) {
 
 const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive(),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   NODE_VERSION: z.string(),
   ENVIRONMENT: z.enum(['development', 'production', 'test', 'local']),
   DB_HOST: z.string(),
