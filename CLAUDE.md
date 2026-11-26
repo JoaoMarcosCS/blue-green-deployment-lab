@@ -94,7 +94,7 @@ Todo repository novo segue este formato:
 - O `Makefile` da raiz concentra os fluxos: `make up` sobe a infraestrutura, aplica as migrations, sobe a API e roda o seed. Também há `make infra`, `make migrate`, `make seed`, `make migration-generate name=<Nome>`, `make migration-revert`, `make db-reset` e `make down`.
 - O `.env` fica em `backend/.env`. O compose lê dele as variáveis do próprio arquivo (`${DB_USER}`, `${API_PORT}`...), então todo comando manual precisa de `--env-file backend/.env`, como faz o `Makefile`: `docker compose --env-file backend/.env up -d --wait postgres redis` sobe a infraestrutura local. As portas ficam publicadas só em `127.0.0.1`.
 - O serviço `api` sobrescreve `DB_HOST`, `DB_PORT`, `REDIS_HOST` e `REDIS_PORT` para os nomes e portas da rede do compose. O `backend/.env` continua apontando para `localhost`, para uso fora do container.
-- O `Dockerfile` é multi-stage: `build` compila, `prod-deps` instala só dependências de produção, e a imagem final roda como o usuário `node`, com o código pertencente ao root e somente leitura.
+- O `Dockerfile` é multi-stage: `build` compila, `prod-deps` instala só dependências de produção, e a imagem final roda como o usuário `node`, com o código pertencente ao root e somente leitura. `NODE_VERSION` e `API_PORT` têm valor padrão, o store do pnpm usa cache mount do BuildKit e o `HEALTHCHECK` consulta `/api/health` (é o sinal que o deploy blue-green espera antes de trocar a cor).
 - Migrations são geradas no host, com o banco do compose. Para aplicar, o serviço `apply-migrations` usa a mesma imagem da API, roda as pendentes e termina. A `api` só sobe depois que ele conclui com sucesso. No host, `make migrate` aplica sem rebuild.
 
 ## Ambiente
