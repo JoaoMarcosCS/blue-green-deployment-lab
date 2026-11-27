@@ -1,0 +1,28 @@
+services:
+  api:
+    image: joaomarcos2024/task-flow-api:${IMAGE_TAG:?informe IMAGE_TAG}
+    restart: unless-stopped
+    init: true
+
+    env_file:
+      - .env
+
+    networks:
+      - traefik
+
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.task-flow-api.rule: "Host(`task-flow-backend-lab.duckdns.org`)"
+      traefik.http.routers.task-flow-api.entrypoints: "websecure"
+      traefik.http.routers.task-flow-api.tls.certresolver: "letsencrypt"
+      traefik.http.routers.task-flow-api.middlewares: "task-flow-api-retry"
+      traefik.http.middlewares.task-flow-api-retry.retry.attempts: "3"
+      traefik.http.middlewares.task-flow-api-retry.retry.initialinterval: "100ms"
+      traefik.http.services.task-flow-api.loadbalancer.server.port: "3333"
+      traefik.http.services.task-flow-api.loadbalancer.healthcheck.path: "/api/health"
+      traefik.http.services.task-flow-api.loadbalancer.healthcheck.interval: "5s"
+      traefik.http.services.task-flow-api.loadbalancer.healthcheck.timeout: "3s"
+
+networks:
+  traefik:
+    external: true
