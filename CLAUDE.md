@@ -99,6 +99,8 @@ Todo repository novo segue este formato:
 
 - `.github/workflows/ci.yml`: o job `test` roda lint, typecheck, unitários e integração (testcontainers) em todo PR e push na `main`.
 - O job `image` só roda em push na `main`, depois do `test`, e publica `joaomarcos2024/task-flow-api:<sha do commit>` no Docker Hub. Precisa do secret `DOCKERHUB_TOKEN`.
+- O job `migrate` roda depois do `image`, no environment `production`, e aplica as migrations com a imagem publicada.
+- O job `deploy` roda depois do `migrate`: conecta na VPS por SSH (usuário `deploy`, `known_hosts` vindo do secret `SSH_KNOWN_HOSTS`), envia `deploy/`, reescreve `app.env` e `deploy.env` a partir dos secrets, sobe o `taskflow-proxy` e roda `deploy/deploy.sh <sha do commit>`.
 - `TRUST_PROXY` é o número de proxies confiáveis na frente da API (0 local, 1 numa VPS dedicada, 2 atrás da borda e do proxy do projeto). Sem ele o throttler enxerga o IP do proxy para todos os clientes.
 
 ## Deploy na VPS
