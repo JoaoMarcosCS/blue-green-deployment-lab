@@ -104,8 +104,9 @@ Todo repository novo segue este formato:
 ## Deploy na VPS
 
 - `deploy/compose.proxy.yml` é o Traefik do projeto (`taskflow-proxy`) como se a VPS fosse dedicada: publica 80 e 443 e emite o certificado. Lê as rotas de `deploy/proxy/dynamic/`, cujos `.yml` são gerados no servidor e ficam fora do git.
-- `deploy/compose.edge.yml` é o override para a VPS compartilhada: sem portas, só HTTP, na rede `edge` com labels para o Traefik de borda (repositório `proxy-dos-projetos`), e confiando nos `X-Forwarded-*` vindos de `EDGE_SUBNET`. Exige `API_DOMAIN` e `EDGE_SUBNET` no `.env`.
-- Na VPS os arquivos ficam em `/opt/taskflow`, do usuário `deploy`: `docker compose --env-file .env -f deploy/compose.proxy.yml -f deploy/compose.edge.yml up -d --wait`.
+- `deploy/compose.edge.yml` é o override para a VPS compartilhada: sem portas, só HTTP, na rede `edge` com labels para o Traefik de borda (repositório `proxy-dos-projetos`), e confiando nos `X-Forwarded-*` vindos de `EDGE_SUBNET`. Exige `API_DOMAIN` e `EDGE_SUBNET`, que ficam no `deploy.env` do servidor.
+- Na VPS os arquivos ficam em `/opt/taskflow`, do usuário `deploy`: `docker compose --env-file deploy.env -f deploy/compose.proxy.yml -f deploy/compose.edge.yml up -d --wait`.
+- `deploy/compose.api.yml` sobe uma cor da API: `COLOR=blue IMAGE_TAG=<sha> docker compose -f deploy/compose.api.yml up -d --wait`. O projeto se chama `taskflow-<cor>` e o container `taskflow-api-<cor>`, que é o nome usado no `routes.yml` (o nome do serviço, `api`, é igual nas duas cores e não serve para endereçar uma delas). As variáveis da aplicação vêm do `app.env` do servidor, escrito a partir dos secrets do environment `production`.
 - A rede `taskflow` é criada pelo proxy. As cores da API entram nela.
 - Com a borda, a API tem dois proxies na frente: `TRUST_PROXY=2`. Numa VPS dedicada, `1`.
 
