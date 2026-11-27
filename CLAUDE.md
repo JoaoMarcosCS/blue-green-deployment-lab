@@ -101,6 +101,14 @@ Todo repository novo segue este formato:
 - O job `image` só roda em push na `main`, depois do `test`, e publica `joaomarcos2024/task-flow-api:<sha do commit>` no Docker Hub. Precisa do secret `DOCKERHUB_TOKEN`.
 - `TRUST_PROXY` é o número de proxies confiáveis na frente da API (0 local, 1 atrás do Traefik). Sem ele o throttler enxerga o IP do proxy para todos os clientes.
 
+## Deploy na VPS
+
+- `deploy/compose.proxy.yml` é o Traefik do projeto (`taskflow-proxy`) como se a VPS fosse dedicada: publica 80 e 443 e emite o certificado. Lê as rotas de `deploy/proxy/dynamic/`, cujos `.yml` são gerados no servidor e ficam fora do git.
+- `deploy/compose.edge.yml` é o override para a VPS compartilhada: sem portas, só HTTP, na rede `edge` com labels para o Traefik de borda (repositório `proxy-dos-projetos`), e confiando nos `X-Forwarded-*` vindos de `EDGE_SUBNET`. Exige `API_DOMAIN` e `EDGE_SUBNET` no `.env`.
+- Na VPS os arquivos ficam em `/opt/taskflow`, do usuário `deploy`: `docker compose --env-file .env -f deploy/compose.proxy.yml -f deploy/compose.edge.yml up -d --wait`.
+- A rede `taskflow` é criada pelo proxy. As cores da API entram nela.
+- Com a borda, a API tem dois proxies na frente: `TRUST_PROXY=2`. Numa VPS dedicada, `1`.
+
 ## Ambiente
 
 - Variáveis de ambiente são lidas somente pelo objeto `env` de `src/shared/environment/env.ts`, validado com zod no import. Nunca acessar `process.env` direto.
