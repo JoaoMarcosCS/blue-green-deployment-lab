@@ -1,0 +1,30 @@
+services:
+  proxy:
+    command: !override
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.forwardedHeaders.trustedIPs=${EDGE_SUBNET:?defina EDGE_SUBNET no .env}
+      - --ping=true
+      - --log.level=INFO
+      - --log.format=json
+      - --accesslog=true
+      - --accesslog.format=json
+
+    ports: !reset []
+
+    networks:
+      - taskflow
+      - edge
+
+    labels:
+      traefik.enable: 'true'
+      traefik.http.routers.taskflow.rule: 'Host(`${API_DOMAIN:?defina API_DOMAIN no .env}`)'
+      traefik.http.routers.taskflow.entrypoints: 'websecure'
+      traefik.http.routers.taskflow.tls.certresolver: 'letsencrypt'
+      traefik.http.routers.taskflow.middlewares: 'security-headers@file'
+      traefik.http.services.taskflow.loadbalancer.server.port: '80'
+
+networks:
+  edge:
+    external: true
