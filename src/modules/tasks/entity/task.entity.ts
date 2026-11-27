@@ -53,4 +53,7 @@ export class TaskEntity {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
+
+  @Column({ type: 'varchar', length: 9, nullable: true })
+  color: string | null;
 }

@@ -30,7 +30,7 @@ down:
 
 migration-generate:
 	@test -n "$(name)" || (echo "Uso: make migration-generate name=NomeDaMigration" && exit 1)
-	$(NODE) pnpm migration:generate src/infra/database/migrations/$(name)
+	$(NODE) pnpm migration:generate $(name)
 
 migration-revert:
 	$(NODE) pnpm migration:revert
