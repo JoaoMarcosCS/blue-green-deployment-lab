@@ -101,6 +101,14 @@ Todo repository novo segue este formato:
 - O job `image` só roda em push na `main`, depois do `test`, e publica `joaomarcos2024/task-flow-api:<sha do commit>` no Docker Hub. Precisa do secret `DOCKERHUB_TOKEN`.
 - `TRUST_PROXY` é o número de proxies confiáveis na frente da API (0 local, 1 atrás do Traefik). Sem ele o throttler enxerga o IP do proxy para todos os clientes.
 
+## Deploy (VPS dedicada)
+
+- `deploy/traefik/docker-compose.yml`: o Traefik da VPS. Publica 80 e 443, redireciona HTTP para HTTPS, emite o certificado pelo Let's Encrypt e descobre a API pelas labels (lê o `docker.sock`). Cria a rede `traefik`.
+- `deploy/docker-compose.yml`: a API com a imagem `joaomarcos2024/task-flow-api:${IMAGE_TAG}`, lendo o `deploy/.env` do servidor. As labels definem o router `task-flow-api` para `task-flow-backend-lab.duckdns.org`, o healthcheck do Traefik em `/api/health` e um retry de 3 tentativas. Cada cor é um projeto do compose (`task-flow-api-blue` e `task-flow-api-green`) com as mesmas labels, então o Traefik balanceia entre as cores que estiverem saudáveis.
+- `deploy/deploy.sh <tag>`: sobe a cor que não está rodando com `up --wait` (espera o `HEALTHCHECK` da imagem), espera 10s para o Traefik incluí-la e derruba a outra. Se a cor nova não ficar saudável, ela é removida e a antiga continua no ar. Rollback é rodar o script com a tag anterior.
+- `--serversTransport.forwardingTimeouts.dialTimeout=1s` faz o retry desistir rápido do endereço da cor que acabou de sair.
+- Atrás de um único proxy (o Traefik), `TRUST_PROXY=1`.
+
 ## Ambiente
 
 - Variáveis de ambiente são lidas somente pelo objeto `env` de `src/shared/environment/env.ts`, validado com zod no import. Nunca acessar `process.env` direto.
