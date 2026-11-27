@@ -21,5 +21,3 @@ vitest.integration.config.ts
 
 .env
 .env.*
-
-deploy
