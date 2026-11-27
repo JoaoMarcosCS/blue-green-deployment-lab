@@ -1,3 +1,6 @@
+# Integração contínua da API.
+# Job "test": roda em todo pull request e em todo push na main.
+# Job "image": roda só na main, depois do "test", e publica a imagem no Docker Hub.
 name: ci
 
 on:
@@ -5,10 +8,7 @@ on:
   push:
     branches: [main]
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
+# O token automático deste workflow (GITHUB_TOKEN) só consegue ler o repositório.
 permissions:
   contents: read
 
@@ -17,60 +17,86 @@ env:
 
 jobs:
   test:
+    name: Lint e testes
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      HUSKY: 0
-    steps:
-      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o pnpm na versão do package.json
+        uses: pnpm/action-setup@v6
         with:
           package_json_file: package.json
 
-      - uses: actions/setup-node@v7
+      - name: Instalar o Node na versão do .nvmrc, com cache do pnpm
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - run: pnpm install --frozen-lockfile
+      # HUSKY=0 impede que o install instale os git hooks, que não servem no CI.
+      - name: Instalar dependências 
+        run: pnpm install --frozen-lockfile #instala as dependencias nas versões que estão no lockfile
+        env:
+          HUSKY: 0
 
-      - run: pnpm lint
+      - name: Lint
+        run: pnpm lint
 
-      - run: pnpm exec tsc --noEmit -p tsconfig.json
+      - name: Checagem de tipos
+        run: pnpm exec tsc --noEmit -p tsconfig.json
 
-      - run: pnpm test
+      - name: Testes unitários
+        run: pnpm test
 
-      - run: pnpm test:integration
+      # Os testcontainers sobem um Postgres e um Redis descartáveis no Docker do runner.
+      # Nada aqui acessa os serviços de produção, por isso o job não recebe nenhum secret.
+      - name: Testes de integração e E2E
+        run: pnpm test:integration
 
   image:
+    name: Publicar imagem
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
 
-      - id: node
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      # O .nvmrc guarda "v24.22.2", mas a imagem base é "node:24.22.2-alpine".
+      - name: Ler a versão do Node
+        id: node # Dá um identificador único para esse passo,permitindo que etapas 
+        #futuras acessem o valor gerado através de ${{ steps.node.outputs.version
         run: echo "version=$(sed 's/^v//' .nvmrc)" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v4
+      - name: Preparar o Docker Buildx
+        uses: docker/setup-buildx-action@v4 #Configura e ativa o Buildx, que é a extensão 
+        #moderna do Docker CLI baseada no motor BuildKit
 
-      - uses: docker/login-action@v4
+      - name: Login no Docker Hub
+        uses: docker/login-action@v4
         with:
           username: joaomarcos2024
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v7
+      # A tag é o SHA do commit, então cada imagem corresponde a um único commit.
+      # O cache "gha" guarda as camadas no GitHub para o próximo build reaproveitar.
+      - name: Build e push da imagem
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: true
-          build-args: |
-            NODE_VERSION=${{ steps.node.outputs.version }}
+          build-args: NODE_VERSION=${{ steps.node.outputs.version }}
           tags: ${{ env.IMAGE }}:${{ github.sha }}
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha #diz ao Buildx para baixar as camadas salvas 
+          #em builds anteriores direto do serviço de cache do GitHub Actions (gha)
+          cache-to: type=gha,mode=max # salva as novas camadas geradas de volta no 
+          #cache do GitHub Actions. mode=max: por padrão, o Docker só salva o cache
+          # da imagem final. O mode=max força o salvamento de todos os estágios
+          # intermediários  não só as da imagem final. O conteúdo do --mount=type=cache não entra nesse cache.
+
