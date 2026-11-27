@@ -61,6 +61,8 @@ jobs:
     name: Publicar imagem
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Os secrets do environment "production" (como o DOCKERHUB_TOKEN) só chegam a jobs que o declaram.
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
