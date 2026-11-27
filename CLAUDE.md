@@ -103,11 +103,11 @@ Todo repository novo segue este formato:
 
 ## Deploy (VPS dedicada)
 
-- `deploy/traefik/docker-compose.yml`: o Traefik da VPS. Publica 80 e 443, redireciona HTTP para HTTPS, emite o certificado pelo Let's Encrypt e descobre a API pelas labels (lê o `docker.sock`). Cria a rede `traefik`.
-- `deploy/docker-compose.yml`: a API com a imagem `joaomarcos2024/task-flow-api:${IMAGE_TAG}`, lendo o `deploy/.env` do servidor. As labels definem o router `task-flow-api` para `task-flow-backend-lab.duckdns.org`, o healthcheck do Traefik em `/api/health` e um retry de 3 tentativas. Cada cor é um projeto do compose (`task-flow-api-blue` e `task-flow-api-green`) com as mesmas labels, então o Traefik balanceia entre as cores que estiverem saudáveis.
-- `deploy/deploy.sh <tag>`: sobe a cor que não está rodando com `up --wait` (espera o `HEALTHCHECK` da imagem), espera 10s para o Traefik incluí-la e derruba a outra. Se a cor nova não ficar saudável, ela é removida e a antiga continua no ar. Rollback é rodar o script com a tag anterior.
+- `docker-compose.prod.yml` é o compose da VPS: o `traefik` (portas 80 e 443, redireciona HTTP para HTTPS, certificado do Let's Encrypt, descobre a API pelas labels lendo o `docker.sock`) e a `api` com a imagem `joaomarcos2024/task-flow-api:${IMAGE_TAG}`, sem porta publicada, lendo o `.env` do servidor. Os dois ficam na rede externa `traefik`.
+- As labels da `api` definem o router `task-flow-api` para `task-flow-backend-lab.duckdns.org`, o healthcheck do Traefik em `/api/health` e um retry de 3 tentativas. Cada cor é um projeto do compose (`task-flow-api-blue` e `task-flow-api-green`) com as mesmas labels, então o Traefik balanceia entre as cores saudáveis.
+- `deploy.sh <tag>` cria a rede `traefik` se faltar, sobe o Traefik (projeto `traefik`), sobe só o serviço `api` na cor que não está rodando com `up --wait` (espera o `HEALTHCHECK` da imagem), espera 10s e derruba a outra cor. Se a cor nova não ficar saudável, ela é removida e a antiga continua no ar. Rollback é rodar o script com a tag anterior.
 - `--serversTransport.forwardingTimeouts.dialTimeout=1s` faz o retry desistir rápido do endereço da cor que acabou de sair.
-- Atrás de um único proxy (o Traefik), `TRUST_PROXY=1`.
+- Na VPS, `/opt/taskflow` tem só `docker-compose.prod.yml`, `deploy.sh` e o `.env`. Atrás do Traefik, `TRUST_PROXY=1`.
 
 ## Ambiente
 
