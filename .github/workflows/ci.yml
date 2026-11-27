@@ -1,6 +1,7 @@
 # Integração contínua da API.
 # Job "test": roda em todo pull request e em todo push na main.
 # Job "image": roda só na main, depois do "test", e publica a imagem no Docker Hub.
+# Job "migrate": roda depois do "image" e aplica as migrations pendentes no banco de produção.
 name: ci
 
 on:
@@ -101,4 +102,46 @@ jobs:
           #cache do GitHub Actions. mode=max: por padrão, o Docker só salva o cache
           # da imagem final. O mode=max força o salvamento de todos os estágios
           # intermediários  não só as da imagem final. O conteúdo do --mount=type=cache não entra nesse cache.
+
+  migrate:
+    name: Aplicar migrations
+    needs: image
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Login no Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: joaomarcos2024
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Roda a CLI do TypeORM dentro da imagem publicada pelo job "image", no lugar do CMD da API.
+      # O env.ts valida todas as variáveis no import, por isso o container recebe todas elas.
+      - name: Rodar as migrations com a imagem publicada
+        env:
+          API_PORT: ${{ secrets.API_PORT }}
+          TRUST_PROXY: ${{ secrets.TRUST_PROXY }}
+          NODE_VERSION: ${{ secrets.NODE_VERSION }}
+          ENVIRONMENT: ${{ secrets.ENVIRONMENT }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_SSL: ${{ secrets.DB_SSL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          JWT_ACCESS_TTL: ${{ secrets.JWT_ACCESS_TTL }}
+          JWT_REFRESH_TTL: ${{ secrets.JWT_REFRESH_TTL }}
+        run: |
+          docker run --rm --no-healthcheck \
+            -e API_PORT -e TRUST_PROXY -e NODE_VERSION -e ENVIRONMENT \
+            -e DB_HOST -e DB_PORT -e DB_USER -e DB_PASS -e DB_NAME -e DB_SSL \
+            -e REDIS_URL \
+            -e JWT_ACCESS_SECRET -e JWT_REFRESH_SECRET -e JWT_ACCESS_TTL -e JWT_REFRESH_TTL \
+            "$IMAGE:$GITHUB_SHA" \
+            node ./node_modules/typeorm/cli.js migration:run -d dist/infra/database/data-source.js
 
