@@ -14,8 +14,7 @@ export async function setup(project: TestProject) {
   ]);
 
   project.provide('pgConnectionUri', postgres.getConnectionUri());
-  project.provide('redisHost', redis.getHost());
-  project.provide('redisPort', redis.getPort());
+  project.provide('redisUrl', redis.getConnectionUrl());
 }
 
 export async function teardown() {
@@ -25,7 +24,6 @@ export async function teardown() {
 declare module 'vitest' {
   interface ProvidedContext {
     pgConnectionUri: string;
-    redisHost: string;
-    redisPort: number;
+    redisUrl: string;
   }
 }

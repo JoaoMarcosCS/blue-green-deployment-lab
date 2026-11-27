@@ -103,10 +103,10 @@ describe('RedisCacheProvider', () => {
 
   describe('when redis is unavailable', () => {
     it('fails open without throwing', async () => {
-      const port = env.REDIS_PORT;
-      env.REDIS_PORT = 1;
+      const url = env.REDIS_URL;
+      env.REDIS_URL = 'redis://127.0.0.1:1';
       const offline = new RedisCacheProvider();
-      env.REDIS_PORT = port;
+      env.REDIS_URL = url;
 
       await expect(offline.set('key', 'value')).resolves.toBeUndefined();
       await expect(offline.get('key')).resolves.toBeNull();

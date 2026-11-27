@@ -9,6 +9,7 @@ export const dataSourceOptions: DataSourceOptions = {
   username: env.DB_USER,
   password: env.DB_PASS,
   database: env.DB_NAME,
+  ssl: env.DB_SSL,
   synchronize: false,
   logging: false,
   migrations: [join(import.meta.dirname, 'migrations/*.{js,ts}')],

@@ -25,8 +25,7 @@ export async function waitUntilReady(
 }
 
 beforeAll(async () => {
-  env.REDIS_HOST = inject('redisHost');
-  env.REDIS_PORT = inject('redisPort');
+  env.REDIS_URL = inject('redisUrl');
 
   provider = new RedisCacheProvider();
   provider.onModuleInit();

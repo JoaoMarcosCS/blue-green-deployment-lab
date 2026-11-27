@@ -18,9 +18,8 @@ export class RedisCacheProvider
   private readonly logger = new Logger(RedisCacheProvider.name);
 
   private readonly client = createClient({
+    url: env.REDIS_URL,
     socket: {
-      host: env.REDIS_HOST,
-      port: env.REDIS_PORT,
       reconnectStrategy: (retries) =>
         Math.min(100 * 2 ** retries, MAX_RECONNECT_DELAY_MS),
     },
