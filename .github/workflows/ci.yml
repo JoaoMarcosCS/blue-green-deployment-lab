@@ -2,7 +2,6 @@
 # Job "test": roda em todo pull request e em todo push na main.
 # Job "image": roda só na main, depois do "test", e publica a imagem no Docker Hub.
 # Job "migrate": roda depois do "image" e aplica as migrations pendentes no banco de produção.
-# Job "deploy": roda depois do "migrate" e troca a cor da API na VPS (blue-green) com a imagem do commit.
 name: ci
 
 on:
@@ -145,76 +144,4 @@ jobs:
             -e JWT_ACCESS_SECRET -e JWT_REFRESH_SECRET -e JWT_ACCESS_TTL -e JWT_REFRESH_TTL \
             "$IMAGE:$GITHUB_SHA" \
             node ./node_modules/typeorm/cli.js migration:run -d dist/infra/database/data-source.js
-
-  deploy:
-    name: Deploy blue-green na VPS
-    needs: migrate
-    environment: production
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    steps:
-      # Só a pasta deploy/ é usada: os compose e o deploy.sh vão para a VPS a cada deploy.
-      - name: Baixar o código
-        uses: actions/checkout@v7
-
-      # O known_hosts vem de um secret, então a conexão é recusada se o servidor apresentar outra chave.
-      - name: Configurar o SSH
-        env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_PORT: ${{ secrets.SSH_PORT }}
-          SSH_USER: ${{ secrets.SSH_USER }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          printf 'Host vps\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile %s\n  UserKnownHostsFile %s\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  BatchMode yes\n' \
-            "$SSH_HOST" "$SSH_PORT" "$SSH_USER" "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts" > ~/.ssh/config
-
-      - name: Enviar os arquivos de deploy
-        run: |
-          tar -c deploy/compose.proxy.yml deploy/compose.edge.yml deploy/compose.api.yml deploy/deploy.sh \
-            | ssh vps 'tar -x -C /opt/taskflow'
-
-      # Os arquivos são reescritos a cada deploy a partir dos secrets: trocar um secret vale no próximo deploy.
-      - name: Escrever app.env e deploy.env
-        env:
-          API_PORT: ${{ secrets.API_PORT }}
-          TRUST_PROXY: ${{ secrets.TRUST_PROXY }}
-          NODE_VERSION: ${{ secrets.NODE_VERSION }}
-          ENVIRONMENT: ${{ secrets.ENVIRONMENT }}
-          DB_HOST: ${{ secrets.DB_HOST }}
-          DB_PORT: ${{ secrets.DB_PORT }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASS: ${{ secrets.DB_PASS }}
-          DB_NAME: ${{ secrets.DB_NAME }}
-          DB_SSL: ${{ secrets.DB_SSL }}
-          REDIS_URL: ${{ secrets.REDIS_URL }}
-          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
-          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
-          JWT_ACCESS_TTL: ${{ secrets.JWT_ACCESS_TTL }}
-          JWT_REFRESH_TTL: ${{ secrets.JWT_REFRESH_TTL }}
-          API_DOMAIN: ${{ secrets.API_DOMAIN }}
-          EDGE_SUBNET: ${{ secrets.EDGE_SUBNET }}
-        run: |
-          env_lines() { for name in "$@"; do printf '%s=%s\n' "$name" "${!name}"; done; }
-
-          env_lines API_PORT TRUST_PROXY NODE_VERSION ENVIRONMENT \
-            DB_HOST DB_PORT DB_USER DB_PASS DB_NAME DB_SSL REDIS_URL \
-            JWT_ACCESS_SECRET JWT_REFRESH_SECRET JWT_ACCESS_TTL JWT_REFRESH_TTL \
-            | ssh vps 'umask 077 && cat > /opt/taskflow/app.env.tmp && mv /opt/taskflow/app.env.tmp /opt/taskflow/app.env'
-
-          env_lines API_DOMAIN EDGE_SUBNET \
-            | ssh vps 'umask 077 && cat > /opt/taskflow/deploy.env.tmp && mv /opt/taskflow/deploy.env.tmp /opt/taskflow/deploy.env'
-
-      # Sem mudança na configuração do proxy, o compose não recria nada.
-      - name: Subir ou atualizar o proxy do projeto
-        run: |
-          ssh vps 'cd /opt/taskflow && docker compose --env-file deploy.env -f deploy/compose.proxy.yml -f deploy/compose.edge.yml up -d --wait'
-
-      - name: Deploy blue-green
-        run: ssh vps /opt/taskflow/deploy/deploy.sh ${{ github.sha }}
 
