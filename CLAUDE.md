@@ -99,7 +99,7 @@ Todo repository novo segue este formato:
 
 - `.github/workflows/ci.yml`: o job `test` roda lint, typecheck, unitários e integração (testcontainers) em todo PR e push na `main`.
 - O job `image` só roda em push na `main`, depois do `test`, e publica `joaomarcos2024/task-flow-api:<sha do commit>` no Docker Hub. Precisa do secret `DOCKERHUB_TOKEN`.
-- `TRUST_PROXY` é o número de proxies confiáveis na frente da API (0 local, 1 atrás do Traefik). Sem ele o throttler enxerga o IP do proxy para todos os clientes.
+- `TRUST_PROXY` é o número de proxies confiáveis na frente da API (0 local, 1 numa VPS dedicada, 2 atrás da borda e do proxy do projeto). Sem ele o throttler enxerga o IP do proxy para todos os clientes.
 
 ## Deploy na VPS
 
@@ -109,6 +109,7 @@ Todo repository novo segue este formato:
 - `deploy/compose.api.yml` sobe uma cor da API: `COLOR=blue IMAGE_TAG=<sha> docker compose -f deploy/compose.api.yml up -d --wait`. O projeto se chama `taskflow-<cor>` e o container `taskflow-api-<cor>`, que é o nome usado no `routes.yml` (o nome do serviço, `api`, é igual nas duas cores e não serve para endereçar uma delas). As variáveis da aplicação vêm do `app.env` do servidor, escrito a partir dos secrets do environment `production`.
 - A rede `taskflow` é criada pelo proxy. As cores da API entram nela.
 - Com a borda, a API tem dois proxies na frente: `TRUST_PROXY=2`. Numa VPS dedicada, `1`.
+- `deploy/deploy.sh <tag>` faz o blue-green: sobe a cor inativa com a imagem, espera `healthy`, faz o smoke test pelo `taskflow-proxy` (`/api/health` 200 e `/api/v1/users/me` 401), reescreve o `routes.yml` com `mv` atômico, espera `DRAIN_SECONDS` e para a cor antiga, que fica parada para rollback. `deploy.sh rollback` religa a cor parada e volta o tráfego para ela. `deploy.sh status` mostra a cor ativa. Um `flock` impede dois deploys ao mesmo tempo. Se a cor nova falhar, o tráfego não muda e o script sai com erro.
 
 ## Ambiente
 
