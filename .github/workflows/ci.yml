@@ -2,6 +2,7 @@
 # Job "test": roda em todo pull request e em todo push na main.
 # Job "image": roda só na main, depois do "test", e publica a imagem no Docker Hub.
 # Job "migrate": roda depois do "image" e aplica as migrations pendentes no banco de produção.
+# Job "deploy": roda depois do "migrate" e faz o blue-green na VPS com a imagem do commit.
 name: ci
 
 on:
@@ -144,4 +145,62 @@ jobs:
             -e JWT_ACCESS_SECRET -e JWT_REFRESH_SECRET -e JWT_ACCESS_TTL -e JWT_REFRESH_TTL \
             "$IMAGE:$GITHUB_SHA" \
             node ./node_modules/typeorm/cli.js migration:run -d dist/infra/database/data-source.js
+
+  deploy:
+    name: Deploy na VPS
+    needs: migrate
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      # O known_hosts vem de um secret: se o servidor apresentar outra chave, a conexão é recusada.
+      - name: Configurar o SSH
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host vps\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile %s\n  UserKnownHostsFile %s\n  StrictHostKeyChecking yes\n  BatchMode yes\n' \
+            "$SSH_HOST" "$SSH_PORT" "$SSH_USER" "$HOME/.ssh/id_ed25519" "$HOME/.ssh/known_hosts" > ~/.ssh/config
+
+      - name: Enviar o compose e o deploy.sh
+        run: tar -c docker-compose.prod.yml deploy.sh | ssh vps 'tar -x -C /opt/taskflow'
+
+      # O .env é reescrito a cada deploy a partir dos secrets: trocar um secret vale no próximo deploy.
+      - name: Escrever o .env
+        env:
+          API_PORT: ${{ secrets.API_PORT }}
+          TRUST_PROXY: ${{ secrets.TRUST_PROXY }}
+          NODE_VERSION: ${{ secrets.NODE_VERSION }}
+          ENVIRONMENT: ${{ secrets.ENVIRONMENT }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_SSL: ${{ secrets.DB_SSL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          JWT_ACCESS_SECRET: ${{ secrets.JWT_ACCESS_SECRET }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET }}
+          JWT_ACCESS_TTL: ${{ secrets.JWT_ACCESS_TTL }}
+          JWT_REFRESH_TTL: ${{ secrets.JWT_REFRESH_TTL }}
+        run: |
+          for name in API_PORT TRUST_PROXY NODE_VERSION ENVIRONMENT \
+            DB_HOST DB_PORT DB_USER DB_PASS DB_NAME DB_SSL REDIS_URL \
+            JWT_ACCESS_SECRET JWT_REFRESH_SECRET JWT_ACCESS_TTL JWT_REFRESH_TTL; do
+            printf '%s=%s\n' "$name" "${!name}"
+          done | ssh vps 'umask 077 && cat > /opt/taskflow/.env.tmp && mv /opt/taskflow/.env.tmp /opt/taskflow/.env'
+
+      - name: Deploy blue-green
+        run: ssh vps /opt/taskflow/deploy.sh ${{ github.sha }}
 
