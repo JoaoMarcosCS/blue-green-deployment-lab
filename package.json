@@ -21,7 +21,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "prepare": "cd .. && husky",
+    "prepare": "husky",
     "migration:generate": "sh -c 'node --import tsx ./node_modules/typeorm/cli.js migration:generate -d src/infra/database/data-source.ts src/infra/database/migrations/$0'",
     "migration:run": "node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/infra/database/data-source.ts",
     "migration:revert": "node --import tsx ./node_modules/typeorm/cli.js migration:revert -d src/infra/database/data-source.ts",

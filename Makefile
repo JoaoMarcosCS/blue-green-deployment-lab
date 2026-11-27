@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -c
 
-NODE := cd backend && source $${NVM_DIR:-$$HOME/.nvm}/nvm.sh >/dev/null && nvm use >/dev/null &&
-COMPOSE := docker compose --env-file backend/.env
+NODE := source $${NVM_DIR:-$$HOME/.nvm}/nvm.sh >/dev/null && nvm use >/dev/null &&
+COMPOSE := docker compose --env-file .env
 
 .PHONY: dev up infra migrate seed api logs down db-reset migration-generate migration-revert
 
