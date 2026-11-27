@@ -6,14 +6,12 @@ Instruções do framework, ESM e Vitest: @AGENTS.md
 
 ## Repositório
 
-- `backend/`: API NestJS (código, `package.json`, `Dockerfile`, `.env`, `.nvmrc`). Os caminhos `src/...` deste arquivo são relativos a `backend/`.
-- `frontend/`: aplicação web.
-- Na raiz ficam o `docker-compose.yml`, o `Makefile`, os hooks do husky (`.husky/`), `docs/` e `CONTEXT.md`.
-- Contrato da API para o frontend: `docs/api-frontend.md`.
+- A API NestJS fica na raiz do repositório: código em `src/`, `package.json`, `Dockerfile`, `.env`, `.nvmrc`, `docker-compose.yml`, `Makefile`, hooks do husky (`.husky/`) e `CONTEXT.md`.
+- `.github/workflows/ci.yml`: pipeline de CI.
 
 ## Comandos
 
-Os comandos de `pnpm` rodam dentro de `backend/`. Usar a versão do Node do `.nvmrc` (`nvm use`) antes de rodar `pnpm`.
+Os comandos de `pnpm` rodam na raiz. Usar a versão do Node do `.nvmrc` (`nvm use`) antes de rodar `pnpm`.
 A versão do pnpm é a do campo `packageManager` do `package.json`, aplicada pelo corepack, inclusive no Dockerfile.
 
 ```bash
@@ -82,7 +80,7 @@ Todo repository novo segue este formato:
 - Integração: `src/tests/integration/modules/<modulo>/*.integration.spec.ts`, com config própria (`vitest.integration.config.ts`). Sobem um Postgres descartável com testcontainers (precisa de Docker), criam o schema com `synchronize` e truncam as tabelas antes de cada teste.
 - Todo repository tem teste de integração cobrindo cada método, inclusive o formato exato do retorno (chaves em camelCase, sem colunas sensíveis).
 - E2E: `src/tests/integration/e2e/`, rodam junto com a integração. Sobem o `AppModule` inteiro com `configureApp` (`src/app.setup.ts`, o mesmo usado pelo `main.ts`) e exercitam a API via supertest. O storage do throttler é trocado por um que reinicia a cada teste.
-- Variáveis de ambiente de teste ficam em `src/tests/setup.ts`.
+- Variáveis de ambiente de teste ficam em `src/tests/setup.ts`. Toda variável do schema precisa estar lá: o `process.loadEnvFile` não sobrescreve o que já existe, mas preenche o que falta com o `.env`, e um teste acabaria usando o Neon ou o Upstash.
 
 ## Git hooks (husky)
 
@@ -91,11 +89,11 @@ Todo repository novo segue este formato:
 
 ## Docker
 
-- O `Makefile` da raiz concentra os fluxos: `make up` sobe a infraestrutura, aplica as migrations, sobe a API e roda o seed. Também há `make infra`, `make migrate`, `make seed`, `make migration-generate name=<Nome>`, `make migration-revert`, `make db-reset` e `make down`.
-- O `.env` fica em `backend/.env`. O compose lê dele as variáveis do próprio arquivo (`${DB_USER}`, `${API_PORT}`...), então todo comando manual precisa de `--env-file backend/.env`, como faz o `Makefile`: `docker compose --env-file backend/.env up -d --wait postgres redis` sobe a infraestrutura local. As portas ficam publicadas só em `127.0.0.1`.
-- O serviço `api` sobrescreve `DB_HOST`, `DB_PORT`, `REDIS_HOST` e `REDIS_PORT` para os nomes e portas da rede do compose. O `backend/.env` continua apontando para `localhost`, para uso fora do container.
+- O Postgres fica no Neon (`DB_SSL=true`) e o Redis no Upstash (`REDIS_URL` com `rediss://`, que liga o TLS). O `docker-compose.yml` tem só o serviço `api`.
+- O `Makefile` da raiz concentra os fluxos: `make up` aplica as migrations, sobe a API e roda o seed. Também há `make migrate`, `make seed`, `make migration-generate name=<Nome>`, `make migration-revert` e `make down`.
+- O `.env` fica na raiz. O compose lê dele as variáveis do próprio arquivo (`${API_PORT}`, `${NODE_VERSION}`) e o `env_file` o injeta no container. A porta da API fica publicada só em `127.0.0.1`.
 - O `Dockerfile` é multi-stage: `build` compila, `prod-deps` instala só dependências de produção, e a imagem final roda como o usuário `node`, com o código pertencente ao root e somente leitura. `NODE_VERSION` e `API_PORT` têm valor padrão, o store do pnpm usa cache mount do BuildKit e o `HEALTHCHECK` consulta `/api/health` (é o sinal que o deploy blue-green espera antes de trocar a cor).
-- Migrations são geradas no host, com o banco do compose. Para aplicar, o serviço `apply-migrations` usa a mesma imagem da API, roda as pendentes e termina. A `api` só sobe depois que ele conclui com sucesso. No host, `make migrate` aplica sem rebuild.
+- Migrations são geradas e aplicadas no host (`make migrate`), contra o banco do `.env`. A imagem também consegue aplicá-las: `node ./node_modules/typeorm/cli.js migration:run -d dist/infra/database/data-source.js`.
 
 ## CI
 
