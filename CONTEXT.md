@@ -3,7 +3,7 @@
 Gerenciador de tarefas pessoal e mínimo. Cada usuário organiza as próprias tarefas em boards que só ele enxerga.
 
 ## Language
- 
+
 Usuário:
 Pessoa cadastrada que se autentica e organiza as próprias tarefas.
 _Avoid_: conta, cliente
