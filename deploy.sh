@@ -16,9 +16,9 @@ export IMAGE_TAG
 COMPOSE="docker compose -f docker-compose.prod.yml"
 
 # Cria a rede que o Traefik e as cores compartilham. Se já existir, o erro é ignorado.
-docker network create traefik >/dev/null 2>&1 || true
+docker network create task-flow >/dev/null 2>&1 || true
 # Sobe só o serviço traefik, num projeto próprio. Se ele já estiver rodando sem mudanças, nada acontece.
-$COMPOSE --project-name traefik up -d traefik
+$COMPOSE --project-name task-flow-traefik up -d traefik
 
 # Descobre a cor ativa: se existe um container rodando com "task-flow-api-blue" no nome, a blue está no ar.
 if [ -n "$(docker ps -q -f name=task-flow-api-blue)" ]; then

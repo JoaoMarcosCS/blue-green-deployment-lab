@@ -1,31 +1,27 @@
 services:
   traefik:
     image: traefik:v3.7
-    container_name: traefik
+    container_name: task-flow-traefik
     restart: unless-stopped
 
     command:
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
-      - --providers.docker.network=traefik
-      - --entrypoints.web.address=:80
-      - --entrypoints.web.http.redirections.entrypoint.to=websecure
-      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --providers.docker.network=task-flow
+      - --providers.docker.constraints=Label(`traefik.projeto`,`task-flow`)
       - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.proxyprotocol.trustedips=10.250.0.10/32
       - --serversTransport.forwardingTimeouts.dialTimeout=1s
       - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
       - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
-
-    ports:
-      - "80:80"
-      - "443:443"
 
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - letsencrypt:/letsencrypt
 
     networks:
-      - traefik
+      - task-flow
+      - proxy-primario
 
   api:
     image: joaomarcos2024/task-flow-api:${IMAGE_TAG:-latest}
@@ -36,10 +32,11 @@ services:
       - .env
 
     networks:
-      - traefik
+      - task-flow
 
     labels:
       traefik.enable: "true"
+      traefik.projeto: "task-flow"
       traefik.http.routers.task-flow-api.rule: "Host(`task-flow-backend-lab.duckdns.org`)"
       traefik.http.routers.task-flow-api.entrypoints: "websecure"
       traefik.http.routers.task-flow-api.tls.certresolver: "letsencrypt"
@@ -52,7 +49,9 @@ services:
       traefik.http.services.task-flow-api.loadbalancer.healthcheck.timeout: "3s"
 
 networks:
-  traefik:
+  task-flow:
+    external: true
+  proxy-primario:
     external: true
 
 volumes:
