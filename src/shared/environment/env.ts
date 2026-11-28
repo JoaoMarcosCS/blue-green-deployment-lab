@@ -24,6 +24,7 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_ACCESS_TTL: z.coerce.number().int().positive(),
   JWT_REFRESH_TTL: z.coerce.number().int().positive(),
+  DEPLOY_COLOR: z.enum(['blue', 'green']).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
