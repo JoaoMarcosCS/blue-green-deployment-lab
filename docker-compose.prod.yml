@@ -31,6 +31,9 @@ services:
     env_file:
       - .env
 
+    environment:
+      DEPLOY_COLOR: ${DEPLOY_COLOR:?defina DEPLOY_COLOR}
+
     networks:
       - task-flow
 

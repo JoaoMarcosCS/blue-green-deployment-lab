@@ -15,11 +15,6 @@ export IMAGE_TAG
 # Atalho para não repetir o nome do arquivo em todos os comandos do compose.
 COMPOSE="docker compose -f docker-compose.prod.yml"
 
-# Cria a rede que o Traefik e as cores compartilham. Se já existir, o erro é ignorado.
-docker network create task-flow >/dev/null 2>&1 || true
-# Sobe só o serviço traefik, num projeto próprio. Se ele já estiver rodando sem mudanças, nada acontece.
-$COMPOSE --project-name task-flow-traefik up -d traefik
-
 # Descobre a cor ativa: se existe um container rodando com "task-flow-api-blue" no nome, a blue está no ar.
 if [ -n "$(docker ps -q -f name=task-flow-api-blue)" ]; then
   # A blue está no ar: a nova versão sobe na green e a blue sai depois.
@@ -30,6 +25,12 @@ else
   CURRENT=task-flow-api-blue
   PREVIOUS=task-flow-api-green
 fi
+export DEPLOY_COLOR="${CURRENT##*-}"
+
+# Cria a rede que o Traefik e as cores compartilham. Se já existir, o erro é ignorado.
+docker network create task-flow >/dev/null 2>&1 || true
+# Sobe só o serviço traefik, num projeto próprio. Se ele já estiver rodando sem mudanças, nada acontece.
+$COMPOSE --project-name task-flow-traefik up -d traefik
 
 echo "Subindo $CURRENT com a imagem $IMAGE_TAG"
 # Baixa a imagem do Docker Hub e sobe só o serviço api no projeto da cor nova.
