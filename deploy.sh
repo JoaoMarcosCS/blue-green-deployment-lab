@@ -54,4 +54,11 @@ echo "Parando $PREVIOUS"
 # No primeiro deploy a cor antiga não existe, e o compose só avisa que não havia nada para remover.
 $COMPOSE --project-name "$PREVIOUS" down
 
+echo "Removendo imagens antigas da API"
+# O down não apaga imagens. Lista as tags do task-flow-api, tira da lista a tag que acabou de subir e
+# remove as demais. Imagens de outros projetos da VPS não são tocadas.
+docker images joaomarcos2024/task-flow-api --format '{{.Repository}}:{{.Tag}}' \
+  | grep -v ":$IMAGE_TAG$" \
+  | xargs -r docker rmi >/dev/null 2>&1 || true
+
 echo "Deploy concluído: $CURRENT no ar"
